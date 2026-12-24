@@ -108,18 +108,20 @@ Test set: 34,585 wafers (20%), **split by lot** so no lot appears in both traini
 Predicting `none` for every wafer would already score 0.852 accuracy, which is why accuracy is
 not the headline.
 
-The baseline's weak spots are `Scratch` (recall 0.70) and `Loc` (0.76): small, local patterns that
-are mostly *missed* (called `none`) rather than confused with another pattern.
+The baseline's weak spots are `Scratch` (recall 0.70) and `Loc` (0.76): small, local patterns.
+About half of the errors are *missed* patterns (called `none`); the rest are confused with another
+pattern, mostly `Loc` or `Edge-Loc`.
 [Full baseline write-up](reports/findings_03_baseline.md)
 
 <img src="reports/figures/baseline_confusion.png" width="420" alt="Baseline confusion matrix">
 <img src="reports/figures/baseline_importance.png" width="380" alt="Baseline feature importance">
 
-**The CNN fixes the baseline's weakest class but not all of them.** `Scratch` recall rose from
-0.70 to 0.83 (a thin line is easy for convolutions, hard for ring averages), while `Loc` fell from
-0.76 to 0.68 (position matters there, and the handcrafted features encode it more directly). The
-overall gain (+0.007 macro-F1) comes from one training run, so the fair summary is that the two
-models are on par overall and complementary, which points to an ensemble next.
+**The CNN improves the baseline's weakest class but not all of them.** `Scratch` F1 rose from 0.69
+to 0.73 (a thin line is easy for convolutions, hard for ring averages), and `Edge-Loc` (0.79 → 0.83)
+and `Loc` (0.71 → 0.73) improved too, while the baseline stays about 0.02 ahead on `Center`, `Donut`
+and `Near-full`. Classes are compared on F1, not recall, because the two models weight rare classes
+differently. The overall gain (+0.007 macro-F1) comes from one training run, so the fair summary is
+that the two models are on par overall and make different mistakes, which points to an ensemble next.
 Grad-CAM confirms the CNN looks at the defect itself: the edge for `Edge-Ring`, the line for
 `Scratch`, the blob for `Loc`. [Full CNN write-up](reports/findings_04_cnn.md)
 
@@ -138,10 +140,12 @@ Brackets are bootstrap 95% intervals.
 
 **The headline is a negative result, and why.** Shuffled cross-validation, used in many SECOM
 write-ups, suggests the model is ~3x better than chance. On a later time period it is barely
-better than chance. Two checks explain the gap:
+better than chance. Three checks explain the gap:
 
-- **The sensors shift:** a classifier separates training-period from test-period runs with
-  **AUC 0.996** (adversarial validation).
+- **Shuffled CV rewards knowing the date:** failures cluster in the early weeks, so the same
+  LightGBM given *only the timestamp* already scores 0.180, close to 0.196 with all sensors.
+- **The sensors keep shifting:** a classifier separates training-period from test-period runs with
+  **AUC 0.996** (adversarial validation), and just as well at any other cut point.
 - **The sensor–failure link changes:** `f059`, the most important sensor in training (single-sensor
   AUC 0.76), has no signal afterwards (0.47). 7 of the top 10 sensors lose most of their signal,
   and `f000` reverses direction (0.38 → 0.60).
@@ -170,6 +174,8 @@ lost per wafer beyond pattern-free wafers (89.4%).
   `Center` is the first one to fix.
 - **Patterns explain about 10% of all lost yield**; the rest is baseline loss on every wafer,
   which needs process data (as in the SECOM analysis) rather than map patterns.
+- **Caveat:** every wafer is compared with one baseline. If a pattern is more common on products
+  that yield less anyway, its cost is overstated; a baseline per lot or product would test this.
 - **The chain works with predicted labels.** On the test split, loss attributed with the
   classifier's predictions is within 8% of the true attribution for every costly pattern
   except `Loc` (+16%), and the top-3 priority order is unchanged. So the same analysis can run

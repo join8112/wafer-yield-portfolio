@@ -335,6 +335,44 @@ secom_model = [
         "print(f'adversarial AUC (train period vs test period): {adv_auc:.3f}')\n"
         "(imp / imp.sum()).sort_values(ascending=False).head(5).rename('share of gain')"
     ),
+    md(
+        "**One event, or continuous drift?** If the sensors had changed once, around the split, "
+        "the same check would be much weaker at other cut points."
+    ),
+    code(
+        "order = np.argsort(meta['timestamp'].to_numpy(), kind='stable')\n"
+        "rows = []\n"
+        "for frac in (0.3, 0.5, 0.6, 0.7, 0.8):\n"
+        "    later = order[int(len(y) * frac):]\n"
+        "    p = np.zeros(len(y)); p[later] = 1\n"
+        "    s = cross_val_predict(adv, Xc, p, method='predict_proba',\n"
+        "                          cv=StratifiedKFold(5, shuffle=True, random_state=0))[:, 1]\n"
+        "    gain = adv.fit(Xc, p).booster_.feature_importance('gain')\n"
+        "    rows.append({'cut': f'{frac:.0%}', 'date': meta['timestamp'].iloc[later[0]].date(),\n"
+        "                 'adversarial AUC': roc_auc_score(p, s), "
+        "'top sensor': Xc.columns[gain.argmax()]})\n"
+        "pd.DataFrame(rows).set_index('cut')"
+    ),
+    md(
+        "**Does random cross-validation reward knowing the date?** The fail rate falls over time "
+        "(notebook 02), so shuffled folds let a model score by recognising *when* a run happened. "
+        "Below, the same LightGBM sees only the timestamp. The second number compares failing and "
+        "passing runs of the *same week* only, which removes the time trend from a sensor's AUC."
+    ),
+    code(
+        "days = (meta['timestamp'] - meta['timestamp'].min()).dt.total_seconds() / 86400\n"
+        "date_only = pd.DataFrame({'days': days})\n"
+        "cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=0)\n"
+        "date_pr = [S.score_all(y[b], S.make_lgbm().fit(date_only.iloc[a], y[a])\n"
+        "                       .predict_proba(date_only.iloc[b])[:, 1])['pr_auc']\n"
+        "           for a, b in cv.split(date_only, y)]\n"
+        "print(f'random-CV PR-AUC from the date alone: {np.mean(date_pr):.3f} '\n"
+        "      f'± {np.std(date_pr):.3f} (fail rate {y.mean():.3f})')\n"
+        "week = (days // 7).to_numpy()\n"
+        "f059 = X['f059'].fillna(X['f059'].iloc[tr].median()).to_numpy()\n"
+        "print(f'f059 in the training period: AUC {roc_auc_score(y[tr], f059[tr]):.3f} overall, '\n"
+        "      f'{S.within_group_auc(y[tr], f059[tr], week[tr]):.3f} within the same week')"
+    ),
     md("## 4. Which sensors drive the prediction? (SHAP on LightGBM, coefficients for L1)"),
     code(
         "gbm, _ = test_scores['LightGBM']\n"
