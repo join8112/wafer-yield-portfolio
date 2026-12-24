@@ -143,14 +143,16 @@ better than chance. Two checks explain the gap:
 - **The sensors shift:** a classifier separates training-period from test-period runs with
   **AUC 0.996** (adversarial validation).
 - **The sensor–failure link changes:** `f059`, the most important sensor in training (single-sensor
-  AUC 0.76), has no signal afterwards (0.47); 7 of the top 10 sensors lose most of their signal.
+  AUC 0.76), has no signal afterwards (0.47). 7 of the top 10 sensors lose most of their signal,
+  and `f000` reverses direction (0.38 → 0.60).
 
-So a model trained once should not run as a fail alarm. It still gives engineers a useful
-shortlist: sensors that predicted failures *both* before and after the shift (`f033`, `f102`,
-`f000`), and sensors that drifted most (`f116`, `f542`, `f058`). Deployment would need drift
+So a model trained once should not run as a fail alarm. It still gives engineers a shortlist to
+start from: sensors that point the same way before and after the shift (`f033`, `f102`), and
+sensors that drifted most (`f116`, `f542`, `f058`). These are leads, not conclusions: with 26 test
+failures, no single sensor's 95% interval rules out "no signal". Deployment would need drift
 monitoring and regular retraining. [Full SECOM write-up](reports/findings_05_secom_model.md)
 
-<img src="reports/figures/secom_sensor_drift.png" width="560" alt="Top sensors lose their signal after the split">
+<img src="reports/figures/secom_sensor_drift.png" width="560" alt="Single-sensor AUC of the top sensors before and after the split: most fall to 0.5 and f000 reverses">
 
 ### Defect pattern → yield: which problem to fix first?
 

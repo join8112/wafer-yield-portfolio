@@ -67,11 +67,13 @@ def attribution_error(y_true, y_pred, die_yield, baseline: float) -> pd.DataFram
 
     This is the chained use case: on new, unlabeled wafers the pattern comes from
     the model, so the question is whether the model's attribution can be trusted.
+
+    `rel_error` is a fraction (0.08 = 8% too high), NaN where the true loss is zero.
     """
     true = yield_loss_table(y_true, die_yield, baseline)["excess_wafers"]
     pred = yield_loss_table(y_pred, die_yield, baseline)["excess_wafers"]
     out = pd.concat({"true": true, "predicted": pred}, axis=1).fillna(0.0)
-    out["error_pct"] = (out["predicted"] - out["true"]) / out["true"].abs().clip(lower=1e-9)
+    out["rel_error"] = (out["predicted"] - out["true"]) / out["true"].abs().replace(0, np.nan)
     return out.sort_values("true", ascending=False)
 
 

@@ -40,8 +40,11 @@ def test_cleaner_uses_training_statistics_only(toy):
 
 def test_time_split_is_ordered(toy):
     X, y, ts = toy
-    tr, te = S.time_split(ts.sample(frac=1, random_state=0).reset_index(drop=True), 0.7)
+    shuffled = ts.sample(frac=1, random_state=0).reset_index(drop=True)
+    tr, te = S.time_split(shuffled, 0.7)
     assert len(tr) == 210 and len(te) == 90
+    assert set(tr) | set(te) == set(range(300))
+    assert shuffled.iloc[tr].max() < shuffled.iloc[te].min()
 
 
 def test_models_learn_and_metrics(toy):
@@ -63,3 +66,10 @@ def test_recall_at_fpr():
     s = np.array([0.1, 0.2, 0.3, 0.9, 0.8, 0.95])
     assert S.recall_at_fpr(y, s, 0.0) == pytest.approx(0.5)
     assert S.recall_at_fpr(y, s, 0.25) == pytest.approx(1.0)
+
+
+def test_recall_at_fpr_with_tied_scores():
+    # ten score levels, each shared by one passing and one failing run
+    y = np.array([0, 1] * 10)
+    s = np.repeat(np.arange(10), 2)
+    assert S.recall_at_fpr(y, s, 0.35) == pytest.approx(0.3)

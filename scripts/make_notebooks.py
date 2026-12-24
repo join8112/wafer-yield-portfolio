@@ -11,17 +11,20 @@ from pathlib import Path
 import nbformat as nbf
 
 REPORTS = Path(__file__).resolve().parents[1] / "reports"
-WM_FINDINGS = (REPORTS / "findings_01_wm811k.md").read_text(encoding="utf-8")
-SECOM_FINDINGS = (REPORTS / "findings_02_secom.md").read_text(encoding="utf-8")
-_f5 = REPORTS / "findings_05_secom_model.md"
-SECOM_MODEL_FINDINGS = (
-    _f5.read_text(encoding="utf-8") if _f5.exists() else "## Findings\n\n_To be written._"
-)
 
-_f6 = REPORTS / "findings_06_yield.md"
-YIELD_FINDINGS = (
-    _f6.read_text(encoding="utf-8") if _f6.exists() else "## Findings\n\n_To be written._"
-)
+
+def findings(name: str) -> str:
+    """Findings live in reports/ so regenerating a notebook never loses them."""
+    path = REPORTS / name
+    return path.read_text(encoding="utf-8") if path.exists() else "## Findings\n\n_To be written._"
+
+
+WM_FINDINGS = findings("findings_01_wm811k.md")
+SECOM_FINDINGS = findings("findings_02_secom.md")
+BASELINE_FINDINGS = findings("findings_03_baseline.md")
+CNN_FINDINGS = findings("findings_04_cnn.md")
+SECOM_MODEL_FINDINGS = findings("findings_05_secom_model.md")
+YIELD_FINDINGS = findings("findings_06_yield.md")
 
 NB_DIR = Path(__file__).resolve().parents[1] / "notebooks"
 
@@ -224,7 +227,7 @@ baseline = [
         "Path('../reports/results_baseline.json').write_text(json.dumps(results, indent=2))\n"
         "results"
     ),
-    md("## Findings\n\n_Send the outputs above to Claude to write this section._"),
+    md(BASELINE_FINDINGS),
 ]
 
 secom_model = [
@@ -350,26 +353,44 @@ secom_model = [
     ),
     md(
         "## 5. Do the top sensors keep their signal over time?\n\n"
-        "Single-sensor ROC-AUC in the training period vs the test period (0.5 = no signal)."
+        "Single-sensor ROC-AUC in the training period vs the test period. 0.5 = no signal; above "
+        "it, failing runs read *higher* on that sensor; below it, *lower*. The side matters: a "
+        "sensor that crosses 0.5 has reversed its meaning, not kept its signal."
     ),
     code(
         "def single_auc(col, idx):\n"
-        "    v = X[col].fillna(X[col].iloc[tr].median()).iloc[idx]\n"
-        "    return roc_auc_score(y[idx], v)\n\n"
-        "stab = pd.DataFrame({\n"
-        "    'train AUC': [single_auc(c, tr) for c in top.index[:10]],\n"
-        "    'test AUC': [single_auc(c, te) for c in top.index[:10]],\n"
-        "}, index=top.index[:10])\n"
-        "# Direction-free strength: 0.5 = none, 1.0 = perfect\n"
-        "stab['train strength'] = (stab['train AUC'] - 0.5).abs() + 0.5\n"
-        "stab['test strength'] = (stab['test AUC'] - 0.5).abs() + 0.5\n"
+        "    v = X[col].fillna(X[col].iloc[tr].median()).iloc[idx].to_numpy()\n"
+        "    return roc_auc_score(y[idx], v), *S.bootstrap_ci(y[idx], v, roc_auc_score)\n\n"
+        "cols = ['AUC', '95% low', '95% high']\n"
+        "stab = pd.concat({\n"
+        "    period: pd.DataFrame([single_auc(c, idx) for c in top.index[:10]],\n"
+        "                         index=top.index[:10], columns=cols)\n"
+        "    for period, idx in (('train', tr), ('test', te))\n"
+        "}, axis=1)\n"
+        "# Signed on purpose: 1 = signal fully kept, 0 = gone, below 0 = direction reversed\n"
+        "shift = stab.xs('AUC', axis=1, level=1) - 0.5\n"
+        "stab['signal kept'] = shift['test'] / shift['train']\n"
         "stab"
     ),
     code(
-        "ax = stab[['train strength', 'test strength']].plot.bar(figsize=(7, 3.5))\n"
-        "ax.axhline(0.5, c='gray', ls='--'); ax.set_ylim(0.45, 0.8)\n"
-        "ax.set_ylabel('single-sensor AUC strength'); ax.set_title('Top-10 SHAP sensors: "
-        "signal before vs after the split')\n"
+        "fig, ax = plt.subplots(figsize=(7, 4.4))\n"
+        "rows = np.arange(len(stab)); train, test = stab['train'], stab['test']\n"
+        "ax.axvline(0.5, c='gray', ls='--', lw=1, zorder=0)\n"
+        "ax.hlines(rows, test['95% low'], test['95% high'], color='#1757ac', lw=2, alpha=0.35,\n"
+        "          label='test period, 95% interval')\n"
+        "ax.scatter(train['AUC'], rows, s=70, color='white', edgecolor='#519ced', lw=2, zorder=3,\n"
+        "           label='training period')\n"
+        "ax.scatter(test['AUC'], rows, s=70, color='#1757ac', edgecolor='white', lw=1, zorder=4,\n"
+        "           label='test period')\n"
+        "ax.set_yticks(rows, stab.index); ax.invert_yaxis(); ax.set_xlim(0.25, 0.85)\n"
+        "ax.set_xlabel('single-sensor AUC   (< 0.5: failing runs read lower,  > 0.5: higher)')\n"
+        "ax.set_title('Top-10 SHAP sensors before and after the split', loc='left')\n"
+        "flip = stab.index.get_loc(stab['signal kept'].idxmin())\n"
+        "ax.annotate('direction reversed', (test['95% high'].iloc[flip], flip), xytext=(6, 0),\n"
+        "            textcoords='offset points', va='center', fontsize=9)\n"
+        "ax.spines[['top', 'right']].set_visible(False)\n"
+        "ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.17), ncol=3, frameon=False, "
+        "fontsize=9)\n"
         "plt.tight_layout(); plt.savefig(FIG_DIR / 'secom_sensor_drift.png', dpi=150)"
     ),
     md("## 6. Save results for the README"),
@@ -531,7 +552,7 @@ cnn_nb = [
         "`reports/`, PNGs → `reports/figures/`). Then *File → Download → Download .ipynb* and "
         "replace `notebooks/04_cnn_colab.ipynb`, so the outputs show on GitHub."
     ),
-    md("## Findings\n\n_Send the outputs above to Claude to write this section._"),
+    md(CNN_FINDINGS),
 ]
 
 

@@ -42,9 +42,18 @@ def test_accepts_integer_class_ids(toy):
 def test_attribution_error_zero_for_perfect_classifier(toy):
     y, yld = toy
     out = ya.attribution_error(y, y, yld, baseline=0.9)
-    assert np.allclose(out["error_pct"], 0)
+    assert np.allclose(out["rel_error"], 0)
     # calling a Center wafer "none" moves its loss out of Center
     pred = y.copy()
     pred[6] = "none"
     out = ya.attribution_error(y, pred, yld, baseline=0.9)
     assert out.loc["Center", "predicted"] == pytest.approx(0.2)
+    assert out.loc["Center", "rel_error"] == pytest.approx(-0.5)
+
+
+def test_attribution_error_undefined_when_true_loss_is_zero(toy):
+    y, yld = toy
+    pred = y.copy()
+    pred[6] = "Loc"  # no wafer is truly Loc
+    out = ya.attribution_error(y, pred, yld, baseline=0.9)
+    assert np.isnan(out.loc["Loc", "rel_error"])

@@ -24,7 +24,7 @@ from matplotlib.colors import ListedColormap
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # works without `pip install -e .` (e.g. Streamlit Cloud)
 
-from wafer.data import FAILURE_TYPES  # noqa: E402
+from wafer.data import FAILURE_TYPES, map_yield, parse_wafer_csv  # noqa: E402
 from wafer.features import extract_features  # noqa: E402
 from wafer.preprocess import IMG_SIZE, resize_nearest  # noqa: E402
 
@@ -79,13 +79,6 @@ def plot_wafer(wafer: np.ndarray):
     return fig
 
 
-def parse_upload(file) -> np.ndarray:
-    grid = np.loadtxt(file, delimiter=",", dtype=float)
-    if grid.ndim != 2 or not np.isin(grid, (0, 1, 2)).all():
-        raise ValueError("expected a 2-D grid of 0 (no die), 1 (pass) and 2 (fail)")
-    return resize_nearest(grid.astype(np.uint8), IMG_SIZE)
-
-
 yield_res = load_json(REPORTS / "results_yield.json")
 loss = pd.DataFrame(yield_res["table"]).set_index("pattern")
 BASE = yield_res["baseline_yield"]
@@ -125,9 +118,9 @@ with tab_cls:
             )
             if up is not None:
                 try:
-                    wafer = parse_upload(up)
-                    die = wafer > 0
-                    die_yield = float(1 - (wafer[die] == 2).mean()) if die.any() else None
+                    original = parse_wafer_csv(up)
+                    die_yield = map_yield(original)
+                    wafer = resize_nearest(original, IMG_SIZE)
                 except ValueError as e:
                     st.error(str(e))
         if wafer is not None:
@@ -239,7 +232,9 @@ with tab_secom:
         f"training-period runs from test-period runs with AUC {sec['adversarial_auc']:.3f}, and "
         "the most important training sensor (`f059`) has no signal afterwards. A model trained "
         "once should not run as a fail alarm; it needs drift monitoring and retraining.\n\n"
-        "**Sensors to check first:** `f033`, `f102`, `f000` (predictive before *and* after the "
-        "shift) and `f116`, `f542`, `f058` (drifted most)."
+        "**Sensors to check first:** `f033`, `f102` (point the same way before *and* after the "
+        "shift) and `f116`, `f542`, `f058` (drifted most). These are leads, not conclusions: with "
+        "only 26 failures in the test period, no single sensor's 95% interval rules out chance. "
+        "`f000` even reversed direction."
     )
     st.image(str(REPORTS / "figures" / "secom_sensor_drift.png"), width=640)

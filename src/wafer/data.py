@@ -106,6 +106,28 @@ def load_wm811k(path: str | Path | None = None, use_cache: bool = True) -> pd.Da
     return df
 
 
+def parse_wafer_csv(file) -> np.ndarray:
+    """Read one wafer map from a comma-separated grid of 0 / 1 / 2 (path or binary file).
+
+    Decoded as utf-8-sig because Excel's "CSV UTF-8" export starts with a byte-order mark.
+    Raises ValueError if the content is not such a grid.
+    """
+    grid = np.loadtxt(file, delimiter=",", dtype=float, encoding="utf-8-sig")
+    if grid.ndim != 2 or not np.isin(grid, (0, 1, 2)).all():
+        raise ValueError("expected a 2-D grid of 0 (no die), 1 (pass) and 2 (fail)")
+    return grid.astype(np.uint8)
+
+
+def map_yield(wafer_map: np.ndarray) -> float | None:
+    """Die yield of one map, or None if it has no dies.
+
+    Use the original map: resizing repeats or drops dies, which shifts the yield.
+    """
+    m = np.asarray(wafer_map)
+    n_dies = int((m > 0).sum())
+    return 1.0 - int((m == 2).sum()) / n_dies if n_dies else None
+
+
 # ---------------------------------------------------------------------------
 # SECOM
 # ---------------------------------------------------------------------------

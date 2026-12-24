@@ -15,13 +15,15 @@
 
 **2. The sensor readings themselves shift over time.** A classifier can tell training-period runs from test-period runs with **AUC 0.996** (adversarial validation). A handful of sensors (f116, f542, f058) account for most of the difference, which looks like recalibration, maintenance or a process change around late September.
 
-**3. The sensor–failure relationship changes too.** `f059` is by far the most important sensor in training (top SHAP value, and the largest L1 coefficient), and on its own separates failures with AUC 0.76. In the test period it carries no signal (0.47). Of the 10 most important sensors, 7 lose most of their signal after the split; only `f033`, `f102` and `f000` keep theirs. This is *concept drift*: the model learned real patterns, but they stopped holding.
+**3. The sensor–failure relationship changes too.** `f059` is by far the most important sensor in training (top SHAP value, and the largest L1 coefficient), and on its own separates failures with AUC 0.76. In the test period it carries no signal (0.47). Of the 10 most important sensors, 7 lose most of their signal after the split, and `f000` *reverses*: failing runs read low on it in training (AUC 0.38) and high afterwards (0.60). Only `f033` (0.62 → 0.58) and `f102` (0.42 → 0.40) keep both their direction and most of their strength. This is *concept drift*: the model learned real patterns, but they stopped holding.
+
+None of this is conclusive for a single sensor: with 26 test failures, the test-period 95% interval of all ten includes 0.5 (no signal).
 
 **4. The two models agree on what mattered.** L1 logistic regression keeps 63 of 274 sensors; 7 of its top 20 overlap with LightGBM's top 20 SHAP sensors, and both rank `f059` first. So the signal in the training period is real, not a modelling artefact.
 
 **What this means for a fab**
 - A static model trained once is **not** ready to run as a fail alarm: at a 5% false-alarm budget it catches at most 4 of 26 failures.
-- It *is* useful as a **sensor shortlist** for engineers: `f033`, `f102` and `f000` predicted failures both before and after the shift (the most trustworthy leads), `f059` was the strongest signal until late September, and `f116`, `f542`, `f058` are the sensors that changed most. All three lists are worth a process-engineering review.
+- It *is* useful as a **sensor shortlist** for engineers: `f033` and `f102` point the same way before and after the shift (the best leads, still to be confirmed on more failures), `f059` was the strongest signal until late September, and `f116`, `f542`, `f058` are the sensors that changed most. All three lists are worth a process-engineering review. `f000` is a warning rather than a lead: a rule built on it in training would have pointed the wrong way afterwards.
 - A next model should favour sensors whose signal is **stable over time**, not just strong in the training window.
 - Deployment would need **drift monitoring** (e.g. the adversarial check above run weekly) and **regular retraining** on recent runs.
 

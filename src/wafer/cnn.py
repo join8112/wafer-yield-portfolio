@@ -30,8 +30,13 @@ def to_channels(X: np.ndarray) -> np.ndarray:
 
 
 class WaferDataset(Dataset):
+    """Keeps the compact uint8 maps and converts one at a time.
+
+    Converting the whole training split to float32 channels up front takes ~4 GB of RAM.
+    """
+
     def __init__(self, X: np.ndarray, y: np.ndarray, augment: bool = False):
-        self.X = torch.from_numpy(to_channels(X))
+        self.X = np.asarray(X)
         self.y = torch.from_numpy(np.asarray(y, dtype=np.int64))
         self.augment = augment
 
@@ -39,7 +44,7 @@ class WaferDataset(Dataset):
         return len(self.y)
 
     def __getitem__(self, i):
-        x = self.X[i]
+        x = torch.from_numpy(to_channels(self.X[i : i + 1])[0])
         if self.augment:
             # Defect patterns keep their meaning under rotation and mirroring,
             # so these augmentations are physically valid for wafer maps.

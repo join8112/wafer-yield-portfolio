@@ -80,49 +80,49 @@
       "pattern": "Center",
       "true": 107.5,
       "predicted": 110.555,
-      "error_pct": 0.028
+      "rel_error": 0.028
     },
     {
       "pattern": "Edge-Ring",
       "true": 84.722,
       "predicted": 85.229,
-      "error_pct": 0.006
+      "rel_error": 0.006
     },
     {
       "pattern": "Edge-Loc",
       "true": 70.568,
       "predicted": 76.043,
-      "error_pct": 0.078
+      "rel_error": 0.078
     },
     {
       "pattern": "Random",
       "true": 66.949,
       "predicted": 62.686,
-      "error_pct": -0.064
+      "rel_error": -0.064
     },
     {
       "pattern": "Loc",
       "true": 36.107,
       "predicted": 41.716,
-      "error_pct": 0.155
+      "rel_error": 0.155
     },
     {
       "pattern": "Near-full",
       "true": 23.786,
       "predicted": 25.673,
-      "error_pct": 0.079
+      "rel_error": 0.079
     },
     {
       "pattern": "Donut",
       "true": 17.891,
       "predicted": 16.76,
-      "error_pct": -0.063
+      "rel_error": -0.063
     },
     {
       "pattern": "Scratch",
       "true": -2.246,
       "predicted": -2.55,
-      "error_pct": -0.135
+      "rel_error": -0.135
     }
   ]
 }
