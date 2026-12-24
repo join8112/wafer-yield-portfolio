@@ -33,7 +33,8 @@ def main() -> None:
     )[["train", "val", "test"]]
     print(counts)
     lots = {s: set(ds["lot"][ds["split"] == s]) for s in ("train", "val", "test")}
-    overlap = (lots["train"] & lots["test"]) | (lots["train"] & lots["val"])
+    pairs = [("train", "val"), ("train", "test"), ("val", "test")]
+    overlap = set().union(*(lots[a] & lots[b] for a, b in pairs))
     print(f"\nlots shared between splits: {len(overlap)}")
 
 

@@ -134,6 +134,23 @@ def bootstrap_ci(y_true, score, metric=average_precision_score, n: int = 2000, s
     return float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
+def within_group_auc(y_true, score, groups) -> float:
+    """ROC-AUC that only compares failing and passing runs from the same group.
+
+    With weeks as groups it removes the time trend: a sensor and the fail rate that merely
+    drift in the same period score 0.5 here, even if their overall AUC is high.
+    """
+    y_true, score, groups = map(np.asarray, (y_true, score, groups))
+    wins, pairs = 0.0, 0
+    for g in np.unique(groups):
+        fail = score[(groups == g) & (y_true == 1)]
+        ok = score[(groups == g) & (y_true == 0)]
+        diff = fail[:, None] - ok[None, :]
+        wins += (diff > 0).sum() + 0.5 * (diff == 0).sum()
+        pairs += diff.size
+    return float(wins / pairs) if pairs else float("nan")
+
+
 def lgbm_shap(pipe: Pipeline, X) -> pd.DataFrame:
     """Per-run SHAP values from LightGBM's built-in TreeSHAP (no extra dependency)."""
     Xc = pipe.named_steps["clean"].transform(X)

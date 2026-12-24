@@ -61,6 +61,16 @@ def test_models_learn_and_metrics(toy):
     assert shap.abs().mean().idxmax() == "f000"
 
 
+def test_within_group_auc_removes_a_shared_time_trend():
+    rng = np.random.default_rng(0)
+    week = np.repeat(np.arange(8), 200)
+    y = (rng.random(len(week)) < 0.6 - 0.08 * week).astype(int)  # fail rate falls over time
+    drifting = -week + rng.normal(scale=0.5, size=len(week))  # and so does this sensor
+    assert S.roc_auc_score(y, drifting) > 0.65
+    assert S.within_group_auc(y, drifting, week) == pytest.approx(0.5, abs=0.05)
+    assert S.within_group_auc(y, drifting + 3 * y, week) > 0.95  # a real signal survives
+
+
 def test_recall_at_fpr():
     y = np.array([0, 0, 0, 0, 1, 1])
     s = np.array([0.1, 0.2, 0.3, 0.9, 0.8, 0.95])

@@ -37,7 +37,11 @@ in wafer-equivalents (a wafer 10 points below baseline counts as 0.10 wafers los
    they carry some extra loss). The top-3 priority order is identical, so the chain also works
    on new, unlabeled wafers.
 
-**Limitations.** Only the labeled 21% of WM-811K is used, and labeled wafers may not reflect the
+**Limitations.** Every wafer is compared with one baseline, whatever its product. If a pattern is
+more common on products or lots that yield less anyway, part of its cost is really the product's;
+`Scratch` landing slightly *above* the baseline hints that such mix effects exist. Comparing each
+wafer with the `none` wafers of its own lot would test this. Until then the costs are associations,
+not proven causes. Only the labeled 21% of WM-811K is used, and labeled wafers may not reflect the
 fab's real production mix. Wafer-equivalents weight every wafer equally, whatever its die
 count. The suspected causes shown in the demo are common explanations from the literature, not a
 diagnosis.

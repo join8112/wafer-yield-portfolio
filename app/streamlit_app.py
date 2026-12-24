@@ -43,8 +43,11 @@ SUSPECTS = {
     "Near-full": "a major excursion: wrong recipe or a tool failure",
     "Random": "widespread contamination or an unstable process",
     "Scratch": "mechanical damage from wafer handling or CMP",
-    "none": "no systematic pattern; only the baseline loss every wafer has",
+    "none": "no systematic pattern, so nothing points to one tool or process step",
 }
+
+# Spread (standard deviation) of die yield among `none` wafers, from notebook 01.
+NONE_YIELD_STD = 0.053
 
 st.set_page_config(page_title="Wafer defect & yield explorer", page_icon="🟦", layout="wide")
 
@@ -165,6 +168,12 @@ with tab_cls:
                         "yield points below a pattern-free wafer. Across the dataset it accounts "
                         f"for **{r.share:.0%}** of all pattern-caused loss."
                     )
+            elif die_yield is not None and die_yield < BASE - 2 * NONE_YIELD_STD:
+                st.warning(
+                    f"This wafer yields {(BASE - die_yield) * 100:.0f} points less than a typical "
+                    "pattern-free wafer. The model may have missed a pattern, or the loss is "
+                    "spread evenly over the wafer. Worth a manual look."
+                )
             st.markdown(f"**Typical suspects:** {SUSPECTS[top]}.")
             st.caption(
                 f"LightGBM on 15 handcrafted features. Test macro-F1 "

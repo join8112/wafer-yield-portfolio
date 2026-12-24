@@ -5,6 +5,9 @@ interesting question. The interesting one is *why* dies were lost. Each pattern
 points to a different root cause, so attributing lost yield to patterns tells
 engineers which problem to fix first.
 
+Every wafer is compared with one baseline, so this is an association, not proof of cause:
+if a pattern is more common on products that yield less anyway, its cost is overstated.
+
 Units: "wafer-equivalents". A wafer with 10 points less yield than a typical
 `none` wafer contributes 0.10 wafers of excess loss. Every wafer counts equally,
 whatever its die count.
@@ -37,7 +40,7 @@ def yield_loss_table(y, die_yield, baseline: float | None = None) -> pd.DataFram
     Columns
         wafers          number of wafers with the pattern
         mean_yield      average die yield
-        excess_per_wafer  baseline - mean_yield (yield points lost *because of* the pattern)
+        excess_per_wafer  baseline - mean_yield (yield points lost beyond a pattern-free wafer)
         excess_wafers   summed excess loss, in wafer-equivalents
         share           share of all pattern-caused excess loss
         gain_if_fixed_pts  fleet-wide yield gain, in points, if this pattern's wafers were brought
