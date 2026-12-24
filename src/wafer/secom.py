@@ -105,7 +105,9 @@ def recall_at_fpr(y_true, score, max_fpr: float = 0.05) -> float:
     This is how a fab would use the model: engineers can afford to inspect a
     fixed small share of good runs, and want to catch as many bad ones as possible.
     """
-    fpr, tpr, _ = roc_curve(y_true, score)
+    # By default roc_curve drops collinear points, which can hide the best one under max_fpr
+    # when scores are tied.
+    fpr, tpr, _ = roc_curve(y_true, score, drop_intermediate=False)
     return float(tpr[fpr <= max_fpr].max())
 
 

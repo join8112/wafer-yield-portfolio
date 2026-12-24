@@ -19,6 +19,10 @@ def resize_nearest(wafer_map: np.ndarray, size: int = IMG_SIZE) -> np.ndarray:
     """Nearest-neighbour resize that keeps die states discrete (0 / 1 / 2).
 
     Bilinear resizing would invent values like 1.4 that mean nothing for a die.
+
+    Known limitation: maps larger than `size` lose rows and columns, so a scratch one die
+    wide can disappear. Changing this changes the dataset, so the checksums, models and
+    reported results would all have to be rebuilt.
     """
     m = np.asarray(wafer_map)
     rows = (np.arange(size) * m.shape[0] / size).astype(int)
